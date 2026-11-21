@@ -432,17 +432,13 @@ Canvas 实现的图片遮挡区域绘制工具：
 纯静态项目，无需安装依赖，无需构建步骤。
 
 ```bash
-# 方式一：自带脚本（推荐，带 SPA 回退，直接访问 /kids、/hanzi 不会 404）
-node tools/preview.js          # → http://localhost:3000
-node tools/preview.js 8080     # 指定端口
-
-# 方式二：Python（没有 SPA 回退，深链接会 404，只能从首页点进去）
+# 方式一：Python
 python -m http.server 3000
 
-# 方式三：Node.js
+# 方式二：Node.js
 npx serve .
 
-# 方式四：VS Code
+# 方式三：VS Code
 # 安装 Live Server 扩展，右键 index.html → Open with Live Server
 
 # 然后访问
