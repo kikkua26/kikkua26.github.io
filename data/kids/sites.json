@@ -142,6 +142,9 @@
     { "name": "卢浮宫", "url": "https://www.louvre.fr/", "cat": "museum", "icon": "🗼",
       "desc": "官网能在线看藏品，蒙娜丽莎也能放大", "tags": ["美术馆", "藏品", "法文"] },
 
+    { "name": "趣味数独", "url": "/sudoku", "cat": "game", "icon": "🧩", "local": true, "note": "本站",
+      "desc": "用卡通图案代替数字的 4×4 数独，边玩边学不重复的逻辑", "tags": ["数独", "逻辑", "图案"] },
+
     { "name": "Funbrain", "url": "https://www.funbrain.com/", "cat": "game", "icon": "🎈",
       "desc": "英文小游戏和绘本，数学阅读都能玩到", "tags": ["游戏", "阅读", "英文"] },
     { "name": "Room Recess", "url": "https://www.roomrecess.com/", "cat": "game", "icon": "🎯",

@@ -27,6 +27,7 @@ export const ROUTES = {
     hanziColor: 'hanzi/color',
     kids: 'kids',
     math: 'math',
+    sudoku: 'sudoku',
 };
 
 export const DATA_PATHS = {

@@ -12,6 +12,7 @@ const [
     { renderHanzi, renderHanziStudy, renderCopybook, renderColorGame },
     { renderKids },
     { renderMath },
+    { renderSudoku },
     { setRouteHandler },
     { ROUTES, SITE, UI },
 ] = await Promise.all([
@@ -25,6 +26,7 @@ const [
     load('views/hanzi.js'),
     load('views/kids.js'),
     load('views/math.js'),
+    load('views/sudoku.js'),
     load('navigation.js'),
     load('config.js'),
 ]);
@@ -61,6 +63,9 @@ async function handleRoute() {
         } else if (path === ROUTES.math) {
             setPageMeta('数字乐园', '幼小衔接数学启蒙：认数字、数一数、比大小、10 以内加减法，点一点就会');
             renderMath();
+        } else if (path === ROUTES.sudoku) {
+            setPageMeta('趣味数独', '用卡通图案代替数字的 4×4 数独，让孩子在玩里学会「每行每列每宫不重复」的逻辑');
+            renderSudoku();
         } else if (path === ROUTES.hanzi) {
             setPageMeta('汉字小书房', '儿童汉字书写学习：选择字库，认字、看笔顺、临写、组词');
             await renderHanzi();
