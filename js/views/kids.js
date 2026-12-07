@@ -214,14 +214,14 @@ function syncSub(shown) {
     if (!sub || !data) return;
     const q = state.q.trim();
     if (q) {
-        sub.textContent = `找到 ${shown} 个和「${q}」有关的网站`;
+        sub.textContent = `找到 ${shown} 个和「${q}」有关的页面`;
     } else if (state.cat === '__fav') {
-        sub.textContent = shown ? `收藏了 ${shown} 个网站，随身带着走` : '收藏夹还是空的';
+        sub.textContent = shown ? `收藏了 ${shown} 个页面，随身带着走` : '收藏夹还是空的';
     } else if (state.cat === 'all') {
-        sub.textContent = `${data.sites.length} 个好网站 · 挑过的，点开就能用`;
+        sub.textContent = `${data.sites.length} 个学习页面 · 都是自己做的，点开就能玩`;
     } else {
         const cat = data.categories.find((c) => c.id === state.cat);
-        sub.textContent = `${cat ? cat.name : '这个分类'}里有 ${shown} 个网站`;
+        sub.textContent = `${cat ? cat.name : '这个分类'}里有 ${shown} 个页面`;
     }
 }
 
@@ -235,8 +235,12 @@ function syncFavCount() {
 function buildChips() {
     const chips = root && root.querySelector('#kdChips');
     if (!chips || !data) return;
+    // 只显示真有站点的分类，空分类不占位置（以后往里加站点会自动出现）
+    const used = new Set(data.sites.map((s) => s.cat));
     const items = [{ id: 'all', name: '全部', icon: '✨' }].concat(
-        data.categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))
+        data.categories
+            .filter((c) => used.has(c.id))
+            .map((c) => ({ id: c.id, name: c.name, icon: c.icon }))
     );
     chips.innerHTML = items
         .map(
@@ -387,7 +391,7 @@ function onInput(e) {
 
 async function load() {
     const body = root.querySelector('#kdBody');
-    if (body) body.innerHTML = `<div class="kd-loading">正在把好网站搬过来…</div>`;
+    if (body) body.innerHTML = `<div class="kd-loading">正在把页面搬过来…</div>`;
 
     try {
         const res = await fetch(DATA_PATHS.kidsSites + '?v=' + Date.now());
@@ -450,12 +454,12 @@ export async function renderKids() {
 <main class="kd-main">
     <section class="kd-hero">
         <h1 class="kd-hero-title">今天想玩点什么呢？</h1>
-        <p class="kd-hero-sub" id="kdSub">正在加载好网站…</p>
+        <p class="kd-hero-sub" id="kdSub">正在加载…</p>
         <div class="kd-search">
             <span class="kd-search-icon" aria-hidden="true">${IC.search}</span>
             <label class="kd-sr" for="kdSearch">搜索网站</label>
             <input class="kd-search-input" id="kdSearch" type="search" autocomplete="off"
-                enterkeyhint="search" placeholder="搜一搜：汉字 / 恐龙 / 数学">
+                enterkeyhint="search" placeholder="搜一搜：汉字 / 数字 / 数独">
             <button class="kd-search-clear" type="button" data-action="clear" hidden aria-label="清空搜索">${IC.close}</button>
         </div>
         <nav class="kd-chips" id="kdChips" aria-label="按分类筛选"></nav>
@@ -464,8 +468,8 @@ export async function renderKids() {
     <div class="kd-body" id="kdBody"></div>
 
     <footer class="kd-foot">
-        <p>点卡片会打开对应网站，本站不存放别人的内容。</p>
-        <p>遇到打不开或不想给孩子看的，让家长从清单里删掉就好。</p>
+        <p>这里的每个页面都是自己做的，点开就能玩。</p>
+        <p>家长可以在 data/kids/sites.json 里加新页面或删掉不想要的。</p>
     </footer>
 
     <button class="kd-top" type="button" data-action="top" aria-label="回到顶部">
