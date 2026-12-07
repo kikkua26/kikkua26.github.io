@@ -1,31 +1,31 @@
-// kikkua · 趣味数独 — 用卡通图案代替数字的 4×4 数独
+// kikkua · 趣味数独 — 图案代替数字，4×4 与 6×6 两种盘面
 //
-// 玩法：4×4 棋盘、2×2 小宫，一行 / 一列 / 一宫各出现一次即胜。
-// 交互：把底部的图案**拖**到格子里（也支持点图案选中后点格子），放下即校验。
-//   1 拖拽：按下拖动出现跟随手指的图案，经过的格子会亮起，松手即放入
-//   2 难度：轻松 / 进阶 / 挑战 三档，分别留 6 / 8 / 10 个空格
-//   3 三个功能分开：提示（只推唯一候选并说理由）、重来（只清自己填的）、换一题（同难度新题）
-//   4 填错当场说原因：「这一行已经有 🐱 了」，把规则讲出来
+// 玩法：每行 / 每列 / 每个小宫各出现一次即胜。4×4 用 2×2 宫、4 种图案；
+//       6×6 用 2×3 宫、6 种图案。
+// 交互（只有拖拽，不做点击放置）：
+//   1 按住底部图案拖到格子：图案跟着手指，经过的格子亮绿框，松手才放入
+//   2 点自己填过的格子 = 回收（图案飞回去），点题目给定的格子只提示不能改
+//   3 「提示」只推唯一候选格并说明依据，「重来」只清自己填的，「换一题」同难度新题
+// 出题：模板随机变换 + 挖空后回溯校验唯一解，每题都有确定答案。
 //
 // 视觉复用站点设计系统，私有类统一 sd- 前缀。
 
 import { ICONS } from '../icons.js';
 
-const SIZE = 4;
-const BOX = 2;
-
+// 四档难度：尺寸 + 宫形状 + 空格数
 const LEVELS = [
-    { id: 'easy', name: '轻松', holes: 6 },
-    { id: 'mid', name: '进阶', holes: 8 },
-    { id: 'hard', name: '挑战', holes: 10 },
+    { id: 'e4', name: '入门', size: 4, boxR: 2, boxC: 2, holes: 6, emoji: 42 },
+    { id: 'h4', name: '熟练', size: 4, boxR: 2, boxC: 2, holes: 10, emoji: 42 },
+    { id: 'e6', name: '进阶', size: 6, boxR: 2, boxC: 3, holes: 10, emoji: 30 },
+    { id: 'h6', name: '挑战', size: 6, boxR: 2, boxC: 3, holes: 16, emoji: 30 },
 ];
 
 const THEMES = [
-    { name: '小动物', items: ['🐱', '🐶', '🐰', '🐼'] },
-    { name: '水果', items: ['🍎', '🍊', '🍇', '🍓'] },
-    { name: '小车', items: ['🚗', '🚕', '🚌', '🚓'] },
-    { name: '海洋', items: ['🐟', '🐙', '🐳', '🦀'] },
-    { name: '恐龙', items: ['🦕', '🦖', '🐊', '🐢'] },
+    { name: '小动物', items: ['🐱', '🐶', '🐰', '🐼', '🦊', '🐷'] },
+    { name: '水果', items: ['🍎', '🍊', '🍇', '🍓', '🍌', '🍑'] },
+    { name: '小车', items: ['🚗', '🚕', '🚌', '🚓', '🚑', '🚒'] },
+    { name: '海洋', items: ['🐟', '🐙', '🐳', '🦀', '🐠', '🦈'] },
+    { name: '恐龙', items: ['🦕', '🦖', '🐊', '🐢', '🦎', '🐍'] },
 ];
 
 const IC = {
@@ -35,31 +35,41 @@ const IC = {
     bulb: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2z"/></svg>`,
     undo: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>`,
     swap: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/></svg>`,
-    eraser: `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20-4-4 10-10 6 6-8 8z"/><path d="M11 20h9"/></svg>`,
+    eraser: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20-4-4 10-10 6 6-8 8z"/><path d="M11 20h9"/></svg>`,
 };
 
-const BASE = [
-    [1, 2, 3, 4],
-    [3, 4, 1, 2],
-    [2, 1, 4, 3],
-    [4, 3, 2, 1],
-];
+// 模板满盘（4×4 与 6×6 各一套，合法拉丁方 + 宫约束）
+const BASE = {
+    4: [
+        [1, 2, 3, 4],
+        [3, 4, 1, 2],
+        [2, 1, 4, 3],
+        [4, 3, 2, 1],
+    ],
+    6: [
+        [1, 2, 3, 4, 5, 6],
+        [4, 5, 6, 1, 2, 3],
+        [2, 3, 4, 5, 6, 1],
+        [5, 6, 1, 2, 3, 4],
+        [3, 4, 5, 6, 1, 2],
+        [6, 1, 2, 3, 4, 5],
+    ],
+};
 
 // ══════════════════════════════════════════
 //  状态
 // ══════════════════════════════════════════
 
 const S = {
-    levelId: 'easy',
+    levelId: 'e4',
     round: 0,
     solution: null,
     puzzle: null,
     given: null,
-    brush: 1,          // 当前手里的图案（点击模式用）
     hinted: null,
     done: false,
     sound: true,
-    drag: null,        // { value, startX, startY, moved, ghost, hover }
+    drag: null,
 };
 
 let root = null;
@@ -129,7 +139,8 @@ function tone(freq, delay, dur, gain = 0.1, type = 'sine') {
 const sfx = {
     pick() { if (S.sound) tone(760, 0, 0.05, 0.045, 'triangle'); },
     place() { if (S.sound) { tone(560, 0, 0.07, 0.07); tone(780, 0.04, 0.09, 0.05); } },
-    drop() { if (S.sound) tone(420, 0, 0.09, 0.06, 'triangle'); },
+    take() { if (S.sound) { tone(700, 0, 0.06, 0.05); tone(480, 0.05, 0.09, 0.05); } },
+    drop() { if (S.sound) tone(400, 0, 0.09, 0.06, 'triangle'); },
     wrong() { if (S.sound) { tone(300, 0, 0.14, 0.07, 'triangle'); tone(238, 0.11, 0.18, 0.06, 'triangle'); } },
     hint() { if (S.sound) { tone(880, 0, 0.08, 0.06); tone(1174, 0.06, 0.12, 0.05); } },
     win() { if (S.sound) [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, i * 0.1, 0.28, 0.08)); },
@@ -167,41 +178,75 @@ function say(text) {
 }
 
 // ══════════════════════════════════════════
-//  出题（保证唯一解）
+//  出题
 // ══════════════════════════════════════════
 
-function makeSolved() {
-    let g = BASE.map((r) => r.slice());
-    const perm = shuffle([1, 2, 3, 4]);
+function makeSolved(size, boxR, boxC) {
+    let g = BASE[size].map((r) => r.slice());
+    const perBoxRows = size / boxR;   // 行方向有几个宫
+
+    // 图案置换
+    const perm = shuffle(Array.from({ length: size }, (_, i) => i + 1));
     g = g.map((r) => r.map((v) => perm[v - 1]));
 
     const swapRows = (a, b) => { const t = g[a]; g[a] = g[b]; g[b] = t; };
     const swapCols = (a, b) => g.forEach((r) => { const t = r[a]; r[a] = r[b]; r[b] = t; });
 
-    if (Math.random() < 0.5) swapRows(0, 1);
-    if (Math.random() < 0.5) swapRows(2, 3);
-    if (Math.random() < 0.5) swapCols(0, 1);
-    if (Math.random() < 0.5) swapCols(2, 3);
-    if (Math.random() < 0.5) g = g[0].map((_, c) => g.map((row) => row[c]));
+    // 宫内换行
+    for (let b = 0; b < perBoxRows; b++) {
+        const base = b * boxR;
+        if (Math.random() < 0.5) swapRows(base, base + 1);
+        if (size === 6 && boxR === 2 && Math.random() < 0.4) {
+            const rows = shuffle([0, 1]);
+            if (rows[0] !== 0) swapRows(base, base + 1);
+        }
+    }
+
+    // 宫内换列（3 列时做完整排列）
+    const colBoxes = size / boxC;
+    for (let b = 0; b < colBoxes; b++) {
+        const idx = Array.from({ length: boxC }, (_, i) => b * boxC + i);
+        const order = shuffle(idx);
+        // 按 order 重排这几列
+        const snapshot = order.map((c) => g.map((row) => row[c]));
+        idx.forEach((c, k) => { g.forEach((row, r) => { row[c] = snapshot[k][r]; }); });
+    }
+
+    // 行宫 / 列宫整体交换
+    const rowBoxes = Array.from({ length: perBoxRows }, (_, i) => i);
+    const rowOrder = shuffle(rowBoxes);
+    const rowsSnap = g.slice();
+    rowOrder.forEach((b, k) => {
+        for (let i = 0; i < boxR; i++) g[k * boxR + i] = rowsSnap[b * boxR + i].slice();
+    });
+
+    const colOrder = shuffle(Array.from({ length: colBoxes }, (_, i) => i));
+    const colsSnap = g.map((r) => r.slice());
+    colOrder.forEach((b, k) => {
+        for (let i = 0; i < boxC; i++) {
+            g.forEach((row, r) => { row[k * boxC + i] = colsSnap[r][b * boxC + i]; });
+        }
+    });
+
     return g;
 }
 
-function canPlace(g, r, c, v) {
-    for (let i = 0; i < SIZE; i++) {
+function canPlace(g, r, c, v, size, boxR, boxC) {
+    for (let i = 0; i < size; i++) {
         if (g[r][i] === v) return false;
         if (g[i][c] === v) return false;
     }
-    const br = Math.floor(r / BOX) * BOX;
-    const bc = Math.floor(c / BOX) * BOX;
-    for (let i = 0; i < BOX; i++) {
-        for (let j = 0; j < BOX; j++) {
+    const br = Math.floor(r / boxR) * boxR;
+    const bc = Math.floor(c / boxC) * boxC;
+    for (let i = 0; i < boxR; i++) {
+        for (let j = 0; j < boxC; j++) {
             if (g[br + i][bc + j] === v) return false;
         }
     }
     return true;
 }
 
-function countSolutions(grid, limit = 2) {
+function countSolutions(grid, size, boxR, boxC, limit = 2) {
     const g = grid.map((r) => r.slice());
     let found = 0;
 
@@ -209,14 +254,14 @@ function countSolutions(grid, limit = 2) {
         if (found >= limit) return;
         let br = -1;
         let bc = -1;
-        for (let r = 0; r < SIZE && br < 0; r++) {
-            for (let c = 0; c < SIZE; c++) {
+        for (let r = 0; r < size && br < 0; r++) {
+            for (let c = 0; c < size; c++) {
                 if (!g[r][c]) { br = r; bc = c; break; }
             }
         }
         if (br < 0) { found += 1; return; }
-        for (let v = 1; v <= SIZE; v++) {
-            if (!canPlace(g, br, bc, v)) continue;
+        for (let v = 1; v <= size; v++) {
+            if (!canPlace(g, br, bc, v, size, boxR, boxC)) continue;
             g[br][bc] = v;
             solve();
             g[br][bc] = 0;
@@ -228,17 +273,17 @@ function countSolutions(grid, limit = 2) {
     return found;
 }
 
-function carve(solution, holes) {
+function carve(solution, holes, size, boxR, boxC) {
     const puzzle = solution.map((r) => r.slice());
     const cells = [];
-    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) cells.push([r, c]);
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) cells.push([r, c]);
 
     let removed = 0;
     for (const [r, c] of shuffle(cells)) {
         if (removed >= holes) break;
         const backup = puzzle[r][c];
         puzzle[r][c] = 0;
-        if (countSolutions(puzzle) === 1) removed += 1;
+        if (countSolutions(puzzle, size, boxR, boxC) === 1) removed += 1;
         else puzzle[r][c] = backup;
     }
     return puzzle;
@@ -249,20 +294,22 @@ function carve(solution, holes) {
 // ══════════════════════════════════════════
 
 function candidates(g, r, c) {
+    const { size, boxR, boxC } = level();
     const out = [];
-    for (let v = 1; v <= SIZE; v++) if (canPlace(g, r, c, v)) out.push(v);
+    for (let v = 1; v <= size; v++) if (canPlace(g, r, c, v, size, boxR, boxC)) out.push(v);
     return out;
 }
 
 function conflictWith(g, r, c) {
+    const { size, boxR, boxC } = level();
     const v = g[r][c];
     if (!v) return null;
-    for (let i = 0; i < SIZE; i++) if (i !== c && g[r][i] === v) return { kind: 'row' };
-    for (let i = 0; i < SIZE; i++) if (i !== r && g[i][c] === v) return { kind: 'col' };
-    const br = Math.floor(r / BOX) * BOX;
-    const bc = Math.floor(c / BOX) * BOX;
-    for (let i = 0; i < BOX; i++) {
-        for (let j = 0; j < BOX; j++) {
+    for (let i = 0; i < size; i++) if (i !== c && g[r][i] === v) return { kind: 'row' };
+    for (let i = 0; i < size; i++) if (i !== r && g[i][c] === v) return { kind: 'col' };
+    const br = Math.floor(r / boxR) * boxR;
+    const bc = Math.floor(c / boxC) * boxC;
+    for (let i = 0; i < boxR; i++) {
+        for (let j = 0; j < boxC; j++) {
             const rr = br + i;
             const cc = bc + j;
             if ((rr !== r || cc !== c) && g[rr][cc] === v) return { kind: 'box' };
@@ -272,8 +319,9 @@ function conflictWith(g, r, c) {
 }
 
 function findHint() {
-    for (let r = 0; r < SIZE; r++) {
-        for (let c = 0; c < SIZE; c++) {
+    const { size } = level();
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
             if (S.puzzle[r][c]) continue;
             const cands = candidates(S.puzzle, r, c);
             if (cands.length === 1) return { r, c, v: cands[0], reason: hintReason(r, c) };
@@ -283,13 +331,16 @@ function findHint() {
 }
 
 function hintReason(r, c) {
+    const { size } = level();
+    const full = Array.from({ length: size }, (_, i) => i + 1);
+
     const rowHave = new Set(S.puzzle[r]);
-    const rowMissing = [1, 2, 3, 4].filter((v) => !rowHave.has(v));
+    const rowMissing = full.filter((v) => !rowHave.has(v));
     if (rowMissing.length === 1) return `第 ${r + 1} 行只差 ${emojiOf(rowMissing[0])}`;
 
     const colHave = new Set(S.puzzle.map((row) => row[c]));
-    const colMissing = [1, 2, 3, 4].filter((v) => !colHave.has(v));
-    if (colMissing.length === 1) return `这一列只差 ${emojiOf(colMissing[0])}`;
+    const colMissing = full.filter((v) => !colHave.has(v));
+    if (colMissing.length === 1) return `第 ${c + 1} 列只差 ${emojiOf(colMissing[0])}`;
 
     return '这一格只剩一种可能了';
 }
@@ -299,16 +350,20 @@ function hintReason(r, c) {
 // ══════════════════════════════════════════
 
 function cellHTML(r, c) {
+    const { size, boxR, boxC } = level();
     const v = S.puzzle[r][c];
     const given = S.given[r][c];
     const conflict = v && !given ? conflictWith(S.puzzle, r, c) : null;
     const hinted = S.hinted && S.hinted.r === r && S.hinted.c === c;
+
     const cls = [
         'sd-cell',
         given ? 'is-given' : '',
         v && !given ? 'is-user' : '',
         conflict ? 'is-conflict' : '',
         hinted ? 'is-hint' : '',
+        (c + 1) % boxC === 0 && c < size - 1 ? 'sd-br' : '',
+        (r + 1) % boxR === 0 && r < size - 1 ? 'sd-bb' : '',
     ].filter(Boolean).join(' ');
 
     return `<button class="${cls}" type="button" data-r="${r}" data-c="${c}"
@@ -318,21 +373,23 @@ function cellHTML(r, c) {
 }
 
 function boardHTML() {
+    const { size } = level();
     let cells = '';
-    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) cells += cellHTML(r, c);
-    return `<div class="sd-board"><div class="sd-grid">${cells}</div></div>`;
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) cells += cellHTML(r, c);
+    return `<div class="sd-board" data-size="${size}">
+        <div class="sd-grid" style="grid-template-columns:repeat(${size},1fr)">${cells}</div>
+    </div>`;
 }
 
 function trayHTML() {
-    const items = theme().items.map((e, i) => `
-        <button class="sd-pick${S.brush === i + 1 ? ' is-on' : ''}" type="button" data-pick="${i + 1}"
-            aria-pressed="${S.brush === i + 1}" aria-label="拖到格子里">
+    const { size } = level();
+    const items = theme().items.slice(0, size).map((e, i) => `
+        <button class="sd-pick" type="button" data-pick="${i + 1}" aria-label="把 ${e} 拖到格子里">
             <span class="sd-pick-emoji" aria-hidden="true">${e}</span>
         </button>`).join('');
-    return `<div class="sd-tray">
+    return `<div class="sd-tray" data-count="${size + 1}" style="grid-template-columns:repeat(${size + 1},1fr)">
         ${items}
-        <button class="sd-pick sd-pick--eraser${S.brush === 0 ? ' is-on' : ''}" type="button" data-pick="0"
-            aria-pressed="${S.brush === 0}" aria-label="橡皮">${IC.eraser}</button>
+        <button class="sd-pick sd-pick--eraser" type="button" data-pick="0" aria-label="橡皮，拖到格子上擦掉">${IC.eraser}</button>
     </div>`;
 }
 
@@ -343,8 +400,9 @@ function levelsHTML() {
 }
 
 function leftCount() {
+    const { size } = level();
     let n = 0;
-    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (!S.puzzle[r][c]) n += 1;
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (!S.puzzle[r][c]) n += 1;
     return n;
 }
 
@@ -355,13 +413,16 @@ function renderAll() {
     if (tray) tray.innerHTML = trayHTML();
     const lv = $('#sdLevels');
     if (lv) lv.innerHTML = levelsHTML();
-    const left = $('#sdLeft');
-    if (left) left.textContent = S.done ? '完成啦' : `还剩 ${leftCount()} 格`;
+    updateLeft();
 }
 
 function renderBoardOnly() {
     const board = $('#sdBoard');
     if (board) board.innerHTML = boardHTML();
+    updateLeft();
+}
+
+function updateLeft() {
     const left = $('#sdLeft');
     if (left) left.textContent = S.done ? '完成啦' : `还剩 ${leftCount()} 格`;
 }
@@ -376,17 +437,19 @@ function setHint(text) {
 // ══════════════════════════════════════════
 
 function newRound({ advance = true } = {}) {
+    const lv = level();
     if (advance) S.round += 1;
-    const holes = level().holes;
-    S.solution = makeSolved();
-    S.puzzle = carve(S.solution, holes);
+
+    S.solution = makeSolved(lv.size, lv.boxR, lv.boxC);
+    S.puzzle = carve(S.solution, lv.holes, lv.size, lv.boxR, lv.boxC);
     S.given = S.puzzle.map((row) => row.map((v) => v !== 0));
     S.hinted = null;
     S.done = false;
-    S.brush = 1;
 
     const tip = $('#sdTip');
-    if (tip) tip.textContent = `每行、每列、每个小方块里，${theme().items.join(' ')} 各出现一次`;
+    if (tip) {
+        tip.textContent = `${lv.size}×${lv.size} · 每行、每列、每个小方块里，${theme().items.slice(0, lv.size).join(' ')} 各出现一次`;
+    }
 
     renderAll();
     setHint('把下面的图案拖到格子里');
@@ -394,23 +457,32 @@ function newRound({ advance = true } = {}) {
 
 function place(r, c, value) {
     if (S.done) return;
+    const lv = level();
+
     if (S.given[r][c]) {
         setHint('这一格是题目给的，不能改');
         sfx.drop();
         return;
     }
 
-    const v = value === undefined ? S.brush : value;
-    if (v === 0) {
+    if (value === 0) {
         if (!S.puzzle[r][c]) return;
         S.puzzle[r][c] = 0;
-        sfx.drop();
+        sfx.take();
         renderBoardOnly();
         setHint('擦掉了');
         return;
     }
 
-    S.puzzle[r][c] = v;
+    if (S.puzzle[r][c] === value) {
+        S.puzzle[r][c] = 0;
+        sfx.take();
+        renderBoardOnly();
+        setHint('这一格收回来了');
+        return;
+    }
+
+    S.puzzle[r][c] = value;
     S.hinted = null;
     sfx.place();
     renderBoardOnly();
@@ -419,7 +491,7 @@ function place(r, c, value) {
     if (conflict) {
         sfx.wrong();
         const word = conflict.kind === 'row' ? '这一行' : conflict.kind === 'col' ? '这一列' : '这个小方块里';
-        const msg = `${word}已经有 ${emojiOf(v)} 了`;
+        const msg = `${word}已经有 ${emojiOf(value)} 了`;
         setHint(msg);
         say(msg);
         return;
@@ -428,6 +500,25 @@ function place(r, c, value) {
     const left = leftCount();
     if (left === 0) { finish(); return; }
     setHint(`放好了，还剩 ${left} 格`);
+}
+
+// 点击自己填过的格子 = 回收
+function takeBack(r, c) {
+    const cell = root.querySelector(`.sd-cell[data-r="${r}"][data-c="${c}"]`);
+    if (!cell) return;
+    if (!S.puzzle[r][c]) {
+        setHint('这一格是空的，从下面拖一个过来');
+        sfx.drop();
+        return;
+    }
+    cell.classList.add('is-taking');
+    sfx.take();
+    setTimeout(() => {
+        S.puzzle[r][c] = 0;
+        S.hinted = null;
+        renderBoardOnly();
+        setHint('收回来啦，再拖一个试试');
+    }, 180);
 }
 
 function finish() {
@@ -443,7 +534,7 @@ function finish() {
 <div class="sd-done-card">
     <div class="sd-done-emoji" aria-hidden="true">🎉</div>
     <h2 class="sd-done-title">全部填对啦</h2>
-    <p class="sd-done-sub">${level().name} · ${theme().name} · ${level().holes} 个空格</p>
+    <p class="sd-done-sub">${level().name} · ${level().size}×${level().size} · ${theme().name}</p>
     <div class="sd-done-actions">
         <button class="sd-btn sd-btn--primary" type="button" data-action="next">下一题</button>
         <button class="sd-btn" type="button" data-action="harder">换个难度</button>
@@ -451,7 +542,7 @@ function finish() {
 </div>
 <div class="sd-confetti" aria-hidden="true">
     ${Array.from({ length: 22 }, () => {
-        const e = theme().items[rand(0, 3)];
+        const e = theme().items[rand(0, level().size - 1)];
         return `<span style="left:${rand(2, 96)}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.4).toFixed(2)}s">${e}</span>`;
     }).join('')}
 </div>`;
@@ -474,8 +565,9 @@ function showHint() {
 }
 
 function clearUserFills() {
-    for (let r = 0; r < SIZE; r++) {
-        for (let c = 0; c < SIZE; c++) {
+    const { size } = level();
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
             if (!S.given[r][c]) S.puzzle[r][c] = 0;
         }
     }
@@ -494,29 +586,32 @@ function setLevel(id) {
     const done = $('#sdDone');
     if (done) done.hidden = true;
     newRound({ advance: false });
-    setHint(`${level().name}：${level().holes} 个空格`);
+    const lv = level();
+    setHint(`${lv.name}：${lv.size}×${lv.size}，${lv.holes} 个空格`);
 }
 
 function showRules() {
     const modal = $('#sdRules');
     if (!modal) return;
     modal.hidden = false;
+    const lv = level();
     modal.innerHTML = `
 <div class="sd-modal-card">
     <h2 class="sd-modal-title">怎么玩</h2>
-    <p class="sd-modal-text">把下面的图案拖到空格里，直到每个图案在每一行、每一列、每个小方块里都只出现一次。</p>
+    <p class="sd-modal-text">把下面的图案拖到空格里。三个规则，一个都不能破：</p>
     <ul class="sd-modal-list">
-        <li><b>每一行</b>：4 个图案各出现一次</li>
-        <li><b>每一列</b>：4 个图案各出现一次</li>
-        <li><b>每个小方块</b>（粗线围起来的 2×2）：4 个图案各出现一次</li>
+        <li><b>每一行</b>：每行里每个图案只出现一次</li>
+        <li><b>每一列</b>：每列里每个图案只出现一次</li>
+        <li><b>每个小方块</b>（粗线围起来的那块）：每个图案只出现一次</li>
     </ul>
-    <p class="sd-modal-text">先看看哪一行已经有 3 个图案，剩下的那一个就是答案。</p>
+    <p class="sd-modal-text">放错了？点一下那个格子就能收回来。</p>
+    <p class="sd-modal-text">现在是 ${lv.name}：${lv.size}×${lv.size}，留了 ${lv.holes} 个空格。</p>
     <button class="sd-btn sd-btn--primary" type="button" data-action="close-rules">知道啦</button>
 </div>`;
 }
 
 // ══════════════════════════════════════════
-//  拖拽
+//  拖拽（唯一的放置方式）
 // ══════════════════════════════════════════
 
 function ghostEl(value) {
@@ -535,8 +630,15 @@ function cellAt(x, y) {
 function onPointerDown(e) {
     const pick = e.target.closest('[data-pick]');
     if (!pick) return;
-    const v = Number(pick.dataset.pick);
-    S.drag = { value: v, startX: e.clientX, startY: e.clientY, moved: false, ghost: null, hover: null };
+    S.drag = {
+        value: Number(pick.dataset.pick),
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false,
+        ghost: null,
+        hover: null,
+        origin: pick,
+    };
     try { pick.setPointerCapture(e.pointerId); } catch { /* ignore */ }
 }
 
@@ -545,9 +647,11 @@ function onPointerMove(e) {
     if (!d) return;
     const dx = e.clientX - d.startX;
     const dy = e.clientY - d.startY;
+
     if (!d.moved && Math.hypot(dx, dy) > 7) {
         d.moved = true;
         d.ghost = ghostEl(d.value);
+        d.origin.classList.add('is-dragging');
         sfx.pick();
     }
     if (!d.moved) return;
@@ -557,7 +661,6 @@ function onPointerMove(e) {
     d.ghost.style.top = e.clientY + 'px';
 
     const cell = cellAt(e.clientX, e.clientY);
-    // 题目给定的格子不能改，悬停时也不给高亮，避免误导
     const droppable = cell && !cell.classList.contains('is-given');
     if (d.hover && d.hover !== cell) d.hover.classList.remove('is-over');
     if (droppable) {
@@ -575,22 +678,13 @@ function onPointerUp(e) {
 
     if (d.hover) d.hover.classList.remove('is-over');
     if (d.ghost) d.ghost.remove();
+    if (d.origin) d.origin.classList.remove('is-dragging');
 
-    if (!d.moved) {
-        // 没拖动 = 点选这个图案当「笔」
-        S.brush = d.value;
-        const tray = $('#sdTray');
-        if (tray) tray.innerHTML = trayHTML();
-        sfx.pick();
-        setHint(d.value ? `手里拿着 ${emojiOf(d.value)}，点格子放进去` : '橡皮：点格子擦掉');
-        return;
-    }
+    // 没拖动：不做任何放置（已取消点击放置）
+    if (!d.moved) return;
 
     const cell = cellAt(e.clientX, e.clientY);
-    if (!cell) {
-        sfx.drop();
-        return;
-    }
+    if (!cell) { sfx.drop(); return; }
     place(Number(cell.dataset.r), Number(cell.dataset.c), d.value);
 }
 
@@ -600,6 +694,7 @@ function onPointerCancel() {
     S.drag = null;
     if (d.ghost) d.ghost.remove();
     if (d.hover) d.hover.classList.remove('is-over');
+    if (d.origin) d.origin.classList.remove('is-dragging');
 }
 
 // ══════════════════════════════════════════
@@ -607,9 +702,11 @@ function onPointerCancel() {
 // ══════════════════════════════════════════
 
 function onClick(e) {
-    // 拖拽已经在 pointerup 里处理过，这里只处理点击类操作
     const levelBtn = e.target.closest('[data-level]');
-    if (levelBtn) { setLevel(levelBtn.dataset.level); return; }
+    if (levelBtn) {
+        setLevel(levelBtn.dataset.level);
+        return;
+    }
 
     const cell = e.target.closest('.sd-cell');
     if (cell) {
@@ -620,7 +717,7 @@ function onClick(e) {
             sfx.drop();
             return;
         }
-        place(r, c);
+        takeBack(r, c);
         return;
     }
 
@@ -630,12 +727,7 @@ function onClick(e) {
     switch (act.dataset.action) {
         case 'hint': showHint(); break;
         case 'reset': clearUserFills(); break;
-        case 'new': {
-            const done = $('#sdDone');
-            if (done) done.hidden = true;
-            newRound();
-            break;
-        }
+        case 'new':
         case 'next': {
             const done = $('#sdDone');
             if (done) done.hidden = true;
@@ -681,6 +773,7 @@ export function renderSudoku() {
 
     S.round = 0;
     S.sound = true;
+    S.levelId = 'e4';
 
     root = document.createElement('div');
     root.className = 'page sd-page';
