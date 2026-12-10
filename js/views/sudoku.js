@@ -356,7 +356,7 @@ function trayHTML() {
         <button class="sd-pick" type="button" data-pick="${i + 1}" aria-label="把 ${e} 拖到格子里">
             <span class="sd-pick-emoji" aria-hidden="true">${e}</span>
         </button>`).join('');
-    return `<div class="sd-tray" data-count="${size + 1}" style="--tray-cols:${size + 1}">
+    return `<div class="sd-tray" data-count="${size + 1}" style="--cols:${size === 6 ? 4 : size + 1}">
         ${items}
         <button class="sd-pick sd-pick--eraser" type="button" data-pick="0" aria-label="橡皮，拖到格子上擦掉">${IC.eraser}</button>
     </div>`;
@@ -383,8 +383,10 @@ function renderAll() {
     const lv = $('#sdLevels');
     if (lv) lv.innerHTML = levelsHTML();
     updateLeft();
-    // 布局完成后再量容器，并持续跟随容器尺寸
+    // 布局完成后再量容器，并持续跟随容器尺寸（首帧可能还没算好，补两次）
     requestAnimationFrame(fitBoard);
+    setTimeout(fitBoard, 120);
+    setTimeout(fitBoard, 400);
     observeBoard();
 }
 
@@ -788,6 +790,11 @@ export function renderSudoku() {
 <main class="sd-main">
     <div class="sd-top">
         <div id="sdLevels"></div>
+        <div class="sd-tools">
+            <button class="sd-btn sd-btn--hint" type="button" data-action="hint">${IC.bulb}<span>提示</span></button>
+            <button class="sd-btn" type="button" data-action="reset">${IC.undo}<span>重来</span></button>
+            <button class="sd-btn" type="button" data-action="new">${IC.swap}<span>换一题</span></button>
+        </div>
         <span class="sd-left" id="sdLeft"></span>
     </div>
 
@@ -795,16 +802,8 @@ export function renderSudoku() {
 
     <div class="sd-side">
         <p class="sd-tip" id="sdTip"></p>
-
         <p class="sd-hint" id="sdHint" aria-live="polite"></p>
-
         <div class="sd-tray-host" id="sdTray"></div>
-
-        <div class="sd-actions">
-            <button class="sd-btn sd-btn--hint" type="button" data-action="hint">${IC.bulb}<span>提示</span></button>
-            <button class="sd-btn" type="button" data-action="reset">${IC.undo}<span>重来</span></button>
-            <button class="sd-btn" type="button" data-action="new">${IC.swap}<span>换一题</span></button>
-        </div>
     </div>
 
     <div class="sd-done" id="sdDone" hidden></div>
