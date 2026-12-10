@@ -116,14 +116,25 @@
     white-space: nowrap;
 }
 
-/* 棋盘：吃掉剩余高度并居中 */
-.sd-board-host {
+/* 舞台区：棋盘 + 反馈，反馈紧跟棋盘下方 */
+.sd-stage {
     flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 棋盘：高度由 JS 按舞台区算好后写死宽度，这里只负责居中 */
+.sd-board-host {
+    flex: 0 1 auto;
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: 0;
-    container-type: size;
 }
 
 /* 棋盘是正方形：宽度同时受「可用宽度」和「可用高度」限制，矮屏也不会溢出 */
@@ -237,14 +248,6 @@
 /* 竖屏时靠 display:contents 让 tip/hint/托盘/按钮直接排进 .sd-main */
 .sd-side { display: contents; }
 
-.sd-tip {
-    flex: 0 0 auto;
-    margin: 2px 0 0;
-    text-align: center;
-    font-size: 11px;
-    line-height: 1.55;
-    color: var(--text-muted);
-}
 
 .sd-hint {
     flex: 0 0 auto;
@@ -529,7 +532,6 @@
     .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 28px; }
     .sd-level { height: 32px; font-size: 12.5px; }
     .sd-btn { height: 46px; font-size: 13px; }
-    .sd-tip { font-size: 11.5px; }
     .sd-hint { font-size: 14px; }
 }
 
@@ -570,9 +572,9 @@
 
     .sd-main {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 220px;
+        grid-template-columns: minmax(0, 1fr) 100px;
         grid-template-rows: auto minmax(0, 1fr);
-        column-gap: 18px;
+        column-gap: 20px;
         row-gap: 10px;
         align-content: center;
     }
@@ -598,7 +600,7 @@
 
     .sd-level { height: 32px; padding: 0 12px; font-size: 12px; }
 
-    .sd-board-host {
+    .sd-stage {
         grid-column: 1;
         grid-row: 2;
     }
@@ -607,31 +609,32 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 10px;
         grid-column: 2;
         grid-row: 1 / -1;
         min-height: 0;
     }
 
+    /* 拖拽区竖着排一列 */
     .sd-tray {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 8px;
         width: 100%;
         margin: 0;
-        gap: 6px;
-        padding: 7px;
+        padding: 10px 8px;
+        border-radius: 20px;
     }
 
     .sd-pick {
-        flex: 0 0 calc((100% - 12px) / 3);
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 84px;
+        aspect-ratio: 1;
     }
 
-    .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 26px; }
+    .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 30px; }
 
     .sd-btn { height: 42px; }
-
-    .sd-tip,
-    .sd-hint { text-align: left; }
-
-    .sd-tip { font-size: 11px; }
 }
 
 /* ══════════════════════════════════════════
@@ -656,7 +659,6 @@
 
     .sd-btn span { display: none; }
 
-    .sd-tip { display: none; }
 
     .sd-hint {
         min-height: 16px;
@@ -664,10 +666,19 @@
         line-height: 1.35;
     }
 
+    /* 矮屏放不下一列 7 个，托盘回到 3 列网格 */
     .sd-tray {
+        flex-direction: row;
+        flex-wrap: wrap;
         gap: 4px;
         padding: 6px;
         border-radius: 14px;
+    }
+
+    .sd-pick {
+        flex: 0 0 calc((100% - 8px) / 3);
+        width: auto;
+        max-width: none;
     }
 
     .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 22px; }

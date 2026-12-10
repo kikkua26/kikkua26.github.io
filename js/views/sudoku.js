@@ -400,12 +400,14 @@ function renderBoardOnly() {
 let boardRO = null;
 
 function fitBoard() {
-    const host = $('.sd-board-host');
+    const stage = $('.sd-stage');
     const board = $('.sd-board');
-    if (!host || !board) return;
-    const w = host.clientWidth;
-    const h = host.clientHeight;
-    if (!w || !h) return;
+    if (!stage || !board) return;
+    const hint = $('#sdHint');
+    const hintH = hint ? hint.offsetHeight + 8 : 0;
+    const w = stage.clientWidth;
+    const h = stage.clientHeight - hintH;
+    if (!w || h <= 0) return;
     const size = Math.floor(Math.min(w, h, 460));
     if (size > 0 && board.style.width !== size + 'px') {
         board.style.width = size + 'px';
@@ -414,11 +416,11 @@ function fitBoard() {
 
 // 容器尺寸一变就重新量（转屏、切难度、弹层开关都会变）
 function observeBoard() {
-    const host = $('.sd-board-host');
-    if (!host || !window.ResizeObserver) return;
+    const stage = $('.sd-stage');
+    if (!stage || !window.ResizeObserver) return;
     if (boardRO) boardRO.disconnect();
     boardRO = new ResizeObserver(() => requestAnimationFrame(fitBoard));
-    boardRO.observe(host);
+    boardRO.observe(stage);
 }
 
 function updateLeft() {
@@ -445,13 +447,9 @@ function newRound({ advance = true } = {}) {
     S.hinted = null;
     S.done = false;
 
-    const tip = $('#sdTip');
-    if (tip) {
-        tip.textContent = `${lv.size}×${lv.size} · 每行、每列、每块里，${lv.size} 个图案各出现一次`;
-    }
 
     renderAll();
-    setHint('把下面的图案拖到格子里');
+    setHint('把图案拖到格子里');
 }
 
 function place(r, c, value) {
@@ -798,11 +796,12 @@ export function renderSudoku() {
         <span class="sd-left" id="sdLeft"></span>
     </div>
 
-    <div class="sd-board-host" id="sdBoard"></div>
+    <div class="sd-stage">
+        <div class="sd-board-host" id="sdBoard"></div>
+        <p class="sd-hint" id="sdHint" aria-live="polite"></p>
+    </div>
 
     <div class="sd-side">
-        <p class="sd-tip" id="sdTip"></p>
-        <p class="sd-hint" id="sdHint" aria-live="polite"></p>
         <div class="sd-tray-host" id="sdTray"></div>
     </div>
 
