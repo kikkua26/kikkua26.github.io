@@ -147,37 +147,6 @@ const sfx = {
 };
 
 // ══════════════════════════════════════════
-//  语音
-// ══════════════════════════════════════════
-
-let speechVoice = null;
-
-function pickVoice() {
-    if (speechVoice) return speechVoice;
-    if (!('speechSynthesis' in window)) return null;
-    const zh = window.speechSynthesis.getVoices().filter((v) => /^zh/i.test(v.lang || ''));
-    if (!zh.length) return null;
-    speechVoice = zh[0];
-    return speechVoice;
-}
-
-function say(text) {
-    if (!S.sound) return;
-    if (!('speechSynthesis' in window)) return;
-    const v = pickVoice();
-    if (!v) return;
-    try {
-        const u = new SpeechSynthesisUtterance(String(text));
-        u.lang = v.lang || 'zh-CN';
-        u.voice = v;
-        u.rate = 0.9;
-        u.pitch = 1.06;
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(u);
-    } catch { /* 静默降级 */ }
-}
-
-// ══════════════════════════════════════════
 //  出题
 // ══════════════════════════════════════════
 
@@ -387,7 +356,7 @@ function trayHTML() {
         <button class="sd-pick" type="button" data-pick="${i + 1}" aria-label="把 ${e} 拖到格子里">
             <span class="sd-pick-emoji" aria-hidden="true">${e}</span>
         </button>`).join('');
-    return `<div class="sd-tray" data-count="${size + 1}" style="grid-template-columns:repeat(${size + 1},1fr)">
+    return `<div class="sd-tray" data-count="${size + 1}" style="--tray-cols:${size + 1}">
         ${items}
         <button class="sd-pick sd-pick--eraser" type="button" data-pick="0" aria-label="橡皮，拖到格子上擦掉">${IC.eraser}</button>
     </div>`;
@@ -414,12 +383,40 @@ function renderAll() {
     const lv = $('#sdLevels');
     if (lv) lv.innerHTML = levelsHTML();
     updateLeft();
+    // 布局完成后再量容器，并持续跟随容器尺寸
+    requestAnimationFrame(fitBoard);
+    observeBoard();
 }
 
 function renderBoardOnly() {
     const board = $('#sdBoard');
     if (board) board.innerHTML = boardHTML();
     updateLeft();
+}
+
+// 棋盘是正方形：按容器能给的最大宽高定尺寸，横屏矮屏也不会溢出
+let boardRO = null;
+
+function fitBoard() {
+    const host = $('.sd-board-host');
+    const board = $('.sd-board');
+    if (!host || !board) return;
+    const w = host.clientWidth;
+    const h = host.clientHeight;
+    if (!w || !h) return;
+    const size = Math.floor(Math.min(w, h, 460));
+    if (size > 0 && board.style.width !== size + 'px') {
+        board.style.width = size + 'px';
+    }
+}
+
+// 容器尺寸一变就重新量（转屏、切难度、弹层开关都会变）
+function observeBoard() {
+    const host = $('.sd-board-host');
+    if (!host || !window.ResizeObserver) return;
+    if (boardRO) boardRO.disconnect();
+    boardRO = new ResizeObserver(() => requestAnimationFrame(fitBoard));
+    boardRO.observe(host);
 }
 
 function updateLeft() {
@@ -448,7 +445,7 @@ function newRound({ advance = true } = {}) {
 
     const tip = $('#sdTip');
     if (tip) {
-        tip.textContent = `${lv.size}×${lv.size} · 每行、每列、每个小方块里，${theme().items.slice(0, lv.size).join(' ')} 各出现一次`;
+        tip.textContent = `${lv.size}×${lv.size} · 每行、每列、每块里，${lv.size} 个图案各出现一次`;
     }
 
     renderAll();
@@ -493,7 +490,6 @@ function place(r, c, value) {
         const word = conflict.kind === 'row' ? '这一行' : conflict.kind === 'col' ? '这一列' : '这个小方块里';
         const msg = `${word}已经有 ${emojiOf(value)} 了`;
         setHint(msg);
-        say(msg);
         return;
     }
 
@@ -524,7 +520,6 @@ function takeBack(r, c) {
 function finish() {
     S.done = true;
     sfx.win();
-    say('全部填对啦，你真棒');
     renderBoardOnly();
 
     const done = $('#sdDone');
@@ -561,7 +556,6 @@ function showHint() {
     renderBoardOnly();
     const msg = `${h.reason}，拖 ${emojiOf(h.v)} 过去`;
     setHint(msg);
-    say(h.reason);
 }
 
 function clearUserFills() {
@@ -799,16 +793,18 @@ export function renderSudoku() {
 
     <div class="sd-board-host" id="sdBoard"></div>
 
-    <p class="sd-tip" id="sdTip"></p>
+    <div class="sd-side">
+        <p class="sd-tip" id="sdTip"></p>
 
-    <p class="sd-hint" id="sdHint" aria-live="polite"></p>
+        <p class="sd-hint" id="sdHint" aria-live="polite"></p>
 
-    <div class="sd-tray-host" id="sdTray"></div>
+        <div class="sd-tray-host" id="sdTray"></div>
 
-    <div class="sd-actions">
-        <button class="sd-btn sd-btn--hint" type="button" data-action="hint">${IC.bulb}<span>提示</span></button>
-        <button class="sd-btn" type="button" data-action="reset">${IC.undo}<span>重来</span></button>
-        <button class="sd-btn" type="button" data-action="new">${IC.swap}<span>换一题</span></button>
+        <div class="sd-actions">
+            <button class="sd-btn sd-btn--hint" type="button" data-action="hint">${IC.bulb}<span>提示</span></button>
+            <button class="sd-btn" type="button" data-action="reset">${IC.undo}<span>重来</span></button>
+            <button class="sd-btn" type="button" data-action="new">${IC.swap}<span>换一题</span></button>
+        </div>
     </div>
 
     <div class="sd-done" id="sdDone" hidden></div>
@@ -821,6 +817,7 @@ export function renderSudoku() {
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('resize', () => requestAnimationFrame(fitBoard));
 
     newRound({ advance: true });
     showRules();

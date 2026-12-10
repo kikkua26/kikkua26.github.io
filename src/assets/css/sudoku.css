@@ -120,14 +120,24 @@
     align-items: center;
     justify-content: center;
     min-height: 0;
+    container-type: size;
 }
 
+/* 棋盘是正方形：宽度同时受「可用宽度」和「可用高度」限制，矮屏也不会溢出 */
 .sd-board {
-    width: min(100%, 366px);
+    width: min(100%, 366px, 100cqh);
+}
+
+/* 棋盘严格正方形：宽度之外用 aspect-ratio 定高，行高由 grid-auto-rows 等分，
+   这样格子的 1px 边框不会把整体越撑越高 */
+.sd-board {
+    aspect-ratio: 1;
 }
 
 .sd-grid {
     display: grid;
+    height: 100%;
+    grid-auto-rows: 1fr;
     border: 3px solid var(--sd-ink);
     border-radius: 16px;
     overflow: hidden;
@@ -139,7 +149,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    aspect-ratio: 1;
+    height: 100%;
+    min-width: 0;
     padding: 0;
     border: 1px solid var(--border);
     background: #fff;
@@ -220,6 +231,9 @@
     100% { transform: scale(0.25) translateY(30px); opacity: 0; }
 }
 
+/* 竖屏时靠 display:contents 让 tip/hint/托盘/按钮直接排进 .sd-main */
+.sd-side { display: contents; }
+
 .sd-tip {
     flex: 0 0 auto;
     margin: 2px 0 0;
@@ -248,6 +262,7 @@
 
 .sd-tray {
     display: grid;
+    grid-template-columns: repeat(var(--tray-cols, 5), 1fr);
     gap: 6px;
     width: min(100%, 366px);
     margin: 0 auto;
@@ -538,6 +553,114 @@
     .sd-hbtn { padding: 0 9px; gap: 0; }
 }
 
+@media (min-width: 820px), (orientation: landscape) and (min-width: 640px) {
+    .sd-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 208px;
+        grid-template-rows: auto minmax(0, 1fr);
+        column-gap: 16px;
+        row-gap: 8px;
+        align-content: center;
+    }
+
+    .sd-top { grid-column: 1 / -1; }
+
+    .sd-board-host {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .sd-side {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 9px;
+        grid-column: 2;
+        grid-row: 2;
+        min-height: 0;
+    }
+
+    .sd-tray {
+        grid-template-columns: repeat(3, 1fr);
+        width: 100%;
+        margin: 0;
+        gap: 5px;
+        padding: 6px;
+    }
+
+    .sd-actions {
+        grid-template-columns: 1fr;
+        width: 100%;
+        margin: 0;
+        gap: 6px;
+    }
+
+    .sd-btn { height: 40px; }
+
+    .sd-tip,
+    .sd-hint { text-align: left; }
+
+    .sd-tip { font-size: 11px; }
+}
+
+/* ══════════════════════════════════════════
+   横屏矮屏（手机横放）：侧栏更窄，提示文字收起，托盘 3 列 + 按钮 3 列
+   ══════════════════════════════════════════ */
+@media (orientation: landscape) and (max-height: 560px) {
+    .sd-main {
+        grid-template-columns: minmax(0, 1fr) 196px;
+        grid-template-rows: auto minmax(0, 1fr);
+        column-gap: 12px;
+        row-gap: 6px;
+        padding-top: 6px;
+    }
+
+    .sd-top { grid-column: 1; grid-row: 1; }
+
+    .sd-side {
+        grid-column: 2;
+        grid-row: 1 / -1;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .sd-tip { display: none; }
+
+    .sd-hint {
+        min-height: 16px;
+        font-size: 11px;
+        line-height: 1.35;
+    }
+
+    .sd-tray {
+        gap: 4px;
+        padding: 5px;
+        border-radius: 14px;
+    }
+
+    .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 21px; }
+
+    .sd-actions {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+    }
+
+    .sd-btn {
+        height: 34px;
+        font-size: 11px;
+        padding: 0 4px;
+        border-radius: 11px;
+    }
+
+    .sd-btn span { display: none; }
+
+    .sd-top { min-height: 0; }
+    .sd-level { height: 28px; font-size: 11px; padding: 0 9px; }
+    .sd-left { font-size: 11px; }
+}
+/* ══════════════════════════════════════════
+   平板 / 横屏：棋盘在左，拖拽区（托盘 + 按钮）放右侧
+   ══════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
     .sd-page,
     .sd-cell,
