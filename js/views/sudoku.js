@@ -820,5 +820,5 @@ export function renderSudoku() {
     window.addEventListener('resize', () => requestAnimationFrame(fitBoard));
 
     newRound({ advance: true });
-    showRules();
+    // 规则不自动弹，需要时点顶栏「怎么玩」
 }
