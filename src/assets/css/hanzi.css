@@ -125,12 +125,7 @@
   }
 }
 
-/* 三个入口时：第三张（儿童导航）独占一行，避免半宽卡片右边留空 */
-@media (min-width: 720px) {
-  .hz-tool-grid .hz-kids-entry {
-    grid-column: 1 / -1;
-  }
-}
+/* 四个入口时按 2×2 排布（抄写本 / 认字涂色 · 翻卡记忆 / 儿童导航） */
 
 .hz-kids-entry {
   border-color: rgba(124, 58, 237, 0.28);
@@ -157,6 +152,19 @@
 
 .hz-color-entry:hover {
   border-color: var(--accent);
+}
+
+.hz-memory-entry {
+  border-color: rgba(59, 139, 232, 0.3);
+  background: linear-gradient(180deg, rgba(59, 139, 232, 0.05), var(--bg-primary));
+}
+
+.hz-memory-entry:hover {
+  border-color: #3b8be8;
+}
+
+.hz-memory-entry .hz-lib-subtitle {
+  color: #2b6cb0;
 }
 
 /* ── 加密字库标识 ── */
@@ -1749,6 +1757,18 @@ button.hz-cb-char:focus-visible {
 
 .hz-color-cta span {
   line-height: 1;
+}
+
+/* 学习页头部「翻卡」入口（蓝色系，和涂色区分开） */
+.hz-memory-cta {
+  border-color: rgba(59, 139, 232, 0.32);
+  background: rgba(59, 139, 232, 0.08);
+  color: #2b6cb0;
+}
+
+.hz-memory-cta:hover {
+  background: rgba(59, 139, 232, 0.16);
+  border-color: #3b8be8;
 }
 
 @media (max-width: 480px) {

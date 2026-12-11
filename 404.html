@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 平板/手机：固定尺寸、禁止双指缩放（缩放后拖拽坐标会错位） -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <base href="/">
     <meta name="description" content="kikkua - 精选 Anki 牌组。精心打造的知识卡片，先预览后购买，高效备考。">
     <meta name="msvalidate.01" content="EAC4372BCECC22EA8324DEB6C6D20BB6" />
@@ -14,7 +15,7 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📕%3C/text%3E%3C/svg%3E">
 
     <link rel="stylesheet" href="/src/assets/css/variables.css?v=2">
-    <link rel="stylesheet" href="/src/assets/css/reset.css?v=2">
+    <link rel="stylesheet" href="/src/assets/css/reset.css?v=3">
     <link rel="stylesheet" href="/src/assets/css/base.css?v=2">
     <link rel="stylesheet" href="/src/assets/css/common.css?v=1">
     <link rel="stylesheet" href="/src/assets/css/header.css?v=2">
@@ -24,15 +25,16 @@
     <link rel="stylesheet" href="/src/assets/css/docs.css?v=1">
     <link rel="stylesheet" href="/src/assets/css/tools.css?v=5">
     <link rel="stylesheet" href="/src/assets/css/hanzi.css?v=7">
+    <link rel="stylesheet" href="/src/assets/css/memory.css?v=1">
     <link rel="stylesheet" href="/src/assets/css/kids.css?v=2">
     <link rel="stylesheet" href="/src/assets/css/math.css?v=1">
-    <link rel="stylesheet" href="/src/assets/css/sudoku.css?v=1">
+    <link rel="stylesheet" href="/src/assets/css/sudoku.css?v=3">
 </head>
 <body>
     <div id="app" class="app"></div>
     <!-- 汉字小书房朗读：网络语音（async：CDN 慢时不拖住主模块） -->
     <script src="https://code.responsivevoice.org/responsivevoice.js" async></script>
-    <script type="module" src="/js/app.js?v=62"></script>
+    <script type="module" src="/js/app.js?v=65"></script>
 
 </body>
 </html>

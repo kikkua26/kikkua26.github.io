@@ -48,6 +48,7 @@ const IC = {
   gear: icon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.35.4.64.73.83.3.17.64.26.98.26H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>', 16),
   dice: icon('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8" cy="16" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/>', 16),
   brush: icon('<path d="M9.06 11.9 4 17v3h3l5.1-5.06"/><path d="M14.5 3.5a2.12 2.12 0 0 1 3 3L11 13l-3 1 1-3Z"/>', 16),
+  cards: icon('<rect x="3" y="6" width="12" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/>', 20),
 };
 
 // ── 解锁机制：高频/常用字加密，任一组密码全部解锁 ──
@@ -667,6 +668,16 @@ export async function renderHanzi() {
           <span class="hz-lib-link">开始涂色 ${IC.arrowR}</span>
         </a>
 
+        <a class="hz-lib-card hz-memory-entry" href="/hanzi/memory" data-link>
+          <div class="hz-lib-card-head">
+            <span class="hz-lib-name">${IC.cards} 翻卡记忆</span>
+            <span class="hz-lib-count">小游戏</span>
+          </div>
+          <div class="hz-lib-subtitle">翻两张一样的字配成一对</div>
+          <p class="hz-lib-desc">每个字有两张卡片，随机打散在棋盘上。一张张翻开，两张一样的字就配对成功，全部配完通关；翻牌时会读出这个字。</p>
+          <span class="hz-lib-link">开始配对 ${IC.arrowR}</span>
+        </a>
+
         <a class="hz-lib-card hz-kids-entry" href="/kids" data-link>
           <div class="hz-lib-card-head">
             <span class="hz-lib-name">${IC.book} 儿童导航</span>
@@ -746,6 +757,7 @@ export async function renderHanziStudy(libId) {
           <div class="header-right">
             ${headerLockButtonHtml()}
             <a class="hz-color-cta" id="hzColorCta" href="/hanzi/color" data-link aria-label="用这个字库玩认字涂色">${IC.palette}<span>涂色</span></a>
+            <a class="hz-color-cta hz-memory-cta" id="hzMemoryCta" href="/hanzi/memory" data-link aria-label="用这个字库玩翻卡记忆">${IC.cards}<span>翻卡</span></a>
             <button class="hz-menu-btn" id="hzMenuBtn" data-action="menu-open" aria-label="打开字库列表">${IC.menu}</button>
           </div>
         </div>
@@ -831,6 +843,9 @@ export async function renderHanziStudy(libId) {
     // 涂色入口带上当前字库，进去默认用这个字库的字
     const colorCta = $id('hzColorCta');
     if (colorCta) colorCta.setAttribute('href', `/hanzi/color?lib=${encodeURIComponent(lib.id)}`);
+    // 翻卡记忆入口同样带上当前字库
+    const memCta = $id('hzMemoryCta');
+    if (memCta) memCta.setAttribute('href', `/hanzi/memory?lib=${encodeURIComponent(lib.id)}`);
     const searchInput = $id('hzSearch');
     if (searchInput) searchInput.placeholder = `在「${lib.name}」里找字，输入汉字或拼音`;
     const sideTitle = $id('hzSidebarTitle');

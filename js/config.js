@@ -25,6 +25,7 @@ export const ROUTES = {
     hanzi: 'hanzi',
     hanziCopybook: 'hanzi/copybook',
     hanziColor: 'hanzi/color',
+    hanziMemory: 'hanzi/memory',
     kids: 'kids',
     math: 'math',
     sudoku: 'sudoku',

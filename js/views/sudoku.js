@@ -6,7 +6,8 @@
 //   1 按住底部图案拖到格子：图案跟着手指，经过的格子亮绿框，松手才放入
 //   2 点自己填过的格子 = 回收（图案飞回去），点题目给定的格子只提示不能改
 //   3 「提示」只推唯一候选格并说明依据，「重来」只清自己填的，「换一题」同难度新题
-// 出题：模板随机变换 + 挖空后回溯校验唯一解，每题都有确定答案。
+// 出题：随机回溯填出合法终盘 → 挖空后回溯校验唯一解，每题都有确定答案。
+//       （全部自己实现，不依赖任何第三方数独库）
 //
 // 视觉复用站点设计系统，私有类统一 sd- 前缀。
 
@@ -150,53 +151,30 @@ const sfx = {
 //  出题
 // ══════════════════════════════════════════
 
+// 随机生成一个合法终盘：行优先逐格填空，每格从打乱后的图案里试，试不下去就回溯。
+// 早期是“固定基盘 + 宫内换行/换列 + 宫整体对换”，实测 4×4 只可能出 4 种终盘、
+// 6×6 只出 144 种（1000 次抽样），玩久了孩子会觉得“这题我做过”。
+// 随机回溯直接覆盖整个解空间，棋盘依旧是合法终盘，且不引入任何依赖。
 function makeSolved(size, boxR, boxC) {
-    let g = BASE[size].map((r) => r.slice());
-    const perBoxRows = size / boxR;   // 行方向有几个宫
+    const g = Array.from({ length: size }, () => new Array(size).fill(0));
+    const vals = Array.from({ length: size }, (_, i) => i + 1);
 
-    // 图案置换
-    const perm = shuffle(Array.from({ length: size }, (_, i) => i + 1));
-    g = g.map((r) => r.map((v) => perm[v - 1]));
-
-    const swapRows = (a, b) => { const t = g[a]; g[a] = g[b]; g[b] = t; };
-    const swapCols = (a, b) => g.forEach((r) => { const t = r[a]; r[a] = r[b]; r[b] = t; });
-
-    // 宫内换行
-    for (let b = 0; b < perBoxRows; b++) {
-        const base = b * boxR;
-        if (Math.random() < 0.5) swapRows(base, base + 1);
-        if (size === 6 && boxR === 2 && Math.random() < 0.4) {
-            const rows = shuffle([0, 1]);
-            if (rows[0] !== 0) swapRows(base, base + 1);
+    // canPlace 在下面定义（函数声明会提升），这里直接用
+    function fill(idx) {
+        if (idx === size * size) return true;
+        const r = Math.floor(idx / size);
+        const c = idx % size;
+        for (const v of shuffle(vals)) {
+            if (!canPlace(g, r, c, v, size, boxR, boxC)) continue;
+            g[r][c] = v;
+            if (fill(idx + 1)) return true;
+            g[r][c] = 0;
         }
+        return false;
     }
 
-    // 宫内换列（3 列时做完整排列）
-    const colBoxes = size / boxC;
-    for (let b = 0; b < colBoxes; b++) {
-        const idx = Array.from({ length: boxC }, (_, i) => b * boxC + i);
-        const order = shuffle(idx);
-        // 按 order 重排这几列
-        const snapshot = order.map((c) => g.map((row) => row[c]));
-        idx.forEach((c, k) => { g.forEach((row, r) => { row[c] = snapshot[k][r]; }); });
-    }
-
-    // 行宫 / 列宫整体交换
-    const rowBoxes = Array.from({ length: perBoxRows }, (_, i) => i);
-    const rowOrder = shuffle(rowBoxes);
-    const rowsSnap = g.slice();
-    rowOrder.forEach((b, k) => {
-        for (let i = 0; i < boxR; i++) g[k * boxR + i] = rowsSnap[b * boxR + i].slice();
-    });
-
-    const colOrder = shuffle(Array.from({ length: colBoxes }, (_, i) => i));
-    const colsSnap = g.map((r) => r.slice());
-    colOrder.forEach((b, k) => {
-        for (let i = 0; i < boxC; i++) {
-            g.forEach((row, r) => { row[k * boxC + i] = colsSnap[r][b * boxC + i]; });
-        }
-    });
-
+    // 兜底：理论上不会失败，真失败就退回模板，保证棋盘永远能出
+    if (!fill(0)) return BASE[size].map((row) => row.slice());
     return g;
 }
 
@@ -394,6 +372,8 @@ function renderBoardOnly() {
     const board = $('#sdBoard');
     if (board) board.innerHTML = boardHTML();
     updateLeft();
+    // 重建后 .sd-board 是全新元素，之前写进 style 的宽度没了，必须重新量一次
+    requestAnimationFrame(fitBoard);
 }
 
 // 棋盘是正方形：按容器能给的最大宽高定尺寸，横屏矮屏也不会溢出
@@ -408,7 +388,9 @@ function fitBoard() {
     const w = stage.clientWidth;
     const h = stage.clientHeight - hintH;
     if (!w || h <= 0) return;
-    const size = Math.floor(Math.min(w, h, 460));
+    // 上限跟着屏幕走：平板竖屏有 800+ 的空间，卡在 460 会显得又小又空，
+    // 孩子看不清就会去双指放大 —— 那正是拖拽影子错位的源头。
+    const size = Math.floor(Math.min(w, h, 620));
     if (size > 0 && board.style.width !== size + 'px') {
         board.style.width = size + 'px';
     }
@@ -446,7 +428,9 @@ function newRound({ advance = true } = {}) {
     S.given = S.puzzle.map((row) => row.map((v) => v !== 0));
     S.hinted = null;
     S.done = false;
-
+    // 换题/换难度时把半截的拖拽状态一起清掉，别把影子留在屏幕上
+    S.drag = null;
+    clearDragUI(null);
 
     renderAll();
     setHint('把图案拖到格子里');
@@ -580,8 +564,7 @@ function setLevel(id) {
     const done = $('#sdDone');
     if (done) done.hidden = true;
     newRound({ advance: false });
-    const lv = level();
-    setHint(`${lv.name}：${lv.size}×${lv.size}，${lv.holes} 个空格`);
+    setHint('把图案拖到格子里');
 }
 
 function showRules() {
@@ -621,13 +604,50 @@ function cellAt(x, y) {
     return el ? el.closest('.sd-cell') : null;
 }
 
+// 把跟随手指的那张图的痕迹全部清掉。
+// 拖拽中途状态被换掉（比如第二根手指按到托盘）就会留下孤立的影子，
+// 表现就是“图案定在屏幕上不动了”，所以每次收尾都扫一遍。
+function clearDragUI(d) {
+    if (d) {
+        if (d.hover) d.hover.classList.remove('is-over');
+        if (d.origin) d.origin.classList.remove('is-dragging');
+        if (d.ghost) d.ghost.remove();
+        d.hover = null;
+        d.ghost = null;
+    }
+    document.querySelectorAll('.sd-ghost').forEach((g) => g.remove());
+}
+
+// 唯一的一次“放下”：抬起手指、或者补救路径都走这里
+function finishDrag() {
+    const d = S.drag;
+    if (!d) return;
+    S.drag = null;
+    const x = d.lastX;
+    const y = d.lastY;
+    clearDragUI(d);
+    if (!d.moved) return;
+    const cell = cellAt(x, y);
+    if (!cell) { sfx.drop(); return; }
+    place(Number(cell.dataset.r), Number(cell.dataset.c), d.value);
+}
+
 function onPointerDown(e) {
+    if (e.button > 0) return;
     const pick = e.target.closest('[data-pick]');
     if (!pick) return;
+    // 拦掉浏览器默认行为：长按选词、选中后原生拖影（平板上的错位就是它们引起的）
+    e.preventDefault();
+    // 已经在拖了：第二根手指按在哪都不算数。
+    // （以前这里会直接覆盖 S.drag，旧的影子就留在屏幕上了）
+    if (S.drag) return;
     S.drag = {
+        pointerId: e.pointerId,
         value: Number(pick.dataset.pick),
         startX: e.clientX,
         startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
         moved: false,
         ghost: null,
         hover: null,
@@ -636,23 +656,37 @@ function onPointerDown(e) {
     try { pick.setPointerCapture(e.pointerId); } catch { /* ignore */ }
 }
 
+// 页面被双指放大时（iOS 会无视 user-scalable），fixed 坐标会和手指错位。
+// 与其画一个飞到天边的影子，不如只留格子的高亮反馈。
+function pageZoomed() {
+    const vv = window.visualViewport;
+    return !!vv && vv.scale > 1.01;
+}
+
 function onPointerMove(e) {
     const d = S.drag;
-    if (!d) return;
+    // 只认起手那根手指，其它手指的移动一概不管
+    if (!d || e.pointerId !== d.pointerId) return;
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
     const dx = e.clientX - d.startX;
     const dy = e.clientY - d.startY;
 
     if (!d.moved && Math.hypot(dx, dy) > 7) {
         d.moved = true;
-        d.ghost = ghostEl(d.value);
+        if (!pageZoomed()) {
+            d.ghost = ghostEl(d.value);
+        }
         d.origin.classList.add('is-dragging');
         sfx.pick();
     }
     if (!d.moved) return;
 
     e.preventDefault();
-    d.ghost.style.left = e.clientX + 'px';
-    d.ghost.style.top = e.clientY + 'px';
+    if (d.ghost) {
+        d.ghost.style.left = e.clientX + 'px';
+        d.ghost.style.top = e.clientY + 'px';
+    }
 
     const cell = cellAt(e.clientX, e.clientY);
     const droppable = cell && !cell.classList.contains('is-given');
@@ -667,28 +701,18 @@ function onPointerMove(e) {
 
 function onPointerUp(e) {
     const d = S.drag;
-    if (!d) return;
-    S.drag = null;
-
-    if (d.hover) d.hover.classList.remove('is-over');
-    if (d.ghost) d.ghost.remove();
-    if (d.origin) d.origin.classList.remove('is-dragging');
-
-    // 没拖动：不做任何放置（已取消点击放置）
-    if (!d.moved) return;
-
-    const cell = cellAt(e.clientX, e.clientY);
-    if (!cell) { sfx.drop(); return; }
-    place(Number(cell.dataset.r), Number(cell.dataset.c), d.value);
+    if (!d || e.pointerId !== d.pointerId) return;
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
+    finishDrag();
 }
 
-function onPointerCancel() {
+function onPointerCancel(e) {
     const d = S.drag;
     if (!d) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== d.pointerId) return;
     S.drag = null;
-    if (d.ghost) d.ghost.remove();
-    if (d.hover) d.hover.classList.remove('is-over');
-    if (d.origin) d.origin.classList.remove('is-dragging');
+    clearDragUI(d);
 }
 
 // ══════════════════════════════════════════
@@ -812,10 +836,34 @@ export function renderSudoku() {
     app.replaceChildren(root);
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', onPointerDown);
+    // 平板：长按 / 选中 / 原生拖拽一律不弹，拖拽只走我们自己的 pointer 流程
+    root.addEventListener('contextmenu', (e) => e.preventDefault());
+    root.addEventListener('selectstart', (e) => e.preventDefault());
+    root.addEventListener('dragstart', (e) => e.preventDefault());
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
+    // 兜底：所有手指都离开屏幕了却还留着拖拽状态（个别浏览器不发 pointerup），
+    // 就用最后一组坐标把这次拖拽收掉，绝不留一个卡住的影子在屏幕上
+    document.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0 && S.drag) finishDrag();
+    }, { passive: true });
+    const abortDrag = () => {
+        const d = S.drag;
+        S.drag = null;
+        clearDragUI(d);
+    };
+    window.addEventListener('blur', abortDrag);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) abortDrag(); });
     window.addEventListener('resize', () => requestAnimationFrame(fitBoard));
+    // 转屏、地址栏收起、键盘弹出都会改变可视高度，棋盘要重新量一次
+    window.addEventListener('orientationchange', () => {
+        requestAnimationFrame(fitBoard);
+        setTimeout(fitBoard, 150);
+    });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => requestAnimationFrame(fitBoard));
+    }
 
     newRound({ advance: true });
     // 规则不自动弹，需要时点顶栏「怎么玩」

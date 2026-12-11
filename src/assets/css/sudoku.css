@@ -7,6 +7,7 @@
     --sd-max: 680px;
     --sd-pad: 14px;
     --sd-ink: #2c2a26;
+    --sd-line: #ddd3c4;
     display: flex;
     flex-direction: column;
     animation: sdPageFade 0.4s var(--ease-out) both;
@@ -16,6 +17,20 @@
         var(--bg-primary);
     background-attachment: fixed;
 }
+
+/* 平板：长按不要弹系统选词/放大镜/右键菜单，也别选中图案再拖动
+   （孩子拖图案时手指一定会在格子上停一会儿，长按一选词就变成系统拖拽，
+   我们自己的拖拽影子会跟丢，看起来就是“图案出现在很远的地方”） */
+.sd-page,
+.sd-page * {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.sd-page ::selection { background: transparent; }
 
 @keyframes sdPageFade {
     from { opacity: 0; }
@@ -134,6 +149,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    /* 明确宽度：棋盘重建时还没写内联宽度，100% 才有得算（否则会塌成 0） */
+    width: 100%;
     min-height: 0;
 }
 
@@ -143,9 +160,13 @@
 }
 
 /* 棋盘严格正方形：宽度之外用 aspect-ratio 定高，行高由 grid-auto-rows 等分，
-   这样格子的 1px 边框不会把整体越撑越高 */
+   这样格子的 1px 边框不会把整体越撑越高。
+   inline-size 容器：让里面的图案能按棋盘宽度（cqw）等比放大。
+   注意只能用 inline-size —— size 会把高度也隔离掉，棋盘就不再给父级撑高度，
+   切难度时整块会塌成几像素。 */
 .sd-board {
     aspect-ratio: 1;
+    container-type: inline-size;
 }
 
 .sd-grid {
@@ -166,7 +187,7 @@
     height: 100%;
     min-width: 0;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 1px solid var(--sd-line);
     background: #fff;
     font-family: inherit;
     cursor: pointer;
@@ -181,13 +202,17 @@
 .sd-cell.sd-bb { border-bottom: 3px solid var(--sd-ink); }
 
 .sd-emoji {
-    font-size: 42px;
+    font-size: 42px;                        /* 老浏览器兜底 */
+    font-size: clamp(22px, 14cqw, 86px);    /* 图案约占格子的 55%，棋盘多大都匀称 */
     line-height: 1;
     pointer-events: none;
     animation: sdPop 0.24s var(--ease-out) both;
 }
 
-.sd-board[data-size="6"] .sd-emoji { font-size: 30px; }
+.sd-board[data-size="6"] .sd-emoji {
+    font-size: 30px;
+    font-size: clamp(18px, 9.5cqw, 58px);
+}
 
 @keyframes sdPop {
     0% { transform: scale(0.5); opacity: 0; }
@@ -526,8 +551,6 @@
 
     .sd-board { width: min(100%, 440px); }
     .sd-tray { width: min(100%, 440px); }
-    .sd-emoji { font-size: 50px; }
-    .sd-board[data-size="6"] .sd-emoji { font-size: 36px; }
     .sd-pick-emoji { font-size: 36px; }
     .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 28px; }
     .sd-level { height: 32px; font-size: 12.5px; }
@@ -540,8 +563,6 @@
 
     .sd-board { width: min(100%, 500px); }
     .sd-tray { width: min(100%, 500px); }
-    .sd-emoji { font-size: 58px; }
-    .sd-board[data-size="6"] .sd-emoji { font-size: 40px; }
     .sd-pick-emoji { font-size: 40px; }
     .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 31px; }
     .sd-level { height: 34px; font-size: 13px; }
@@ -553,8 +574,6 @@
 
     .sd-board { width: min(100%, 320px); }
     .sd-tray { width: min(100%, 320px); gap: 5px; padding: 6px; }
-    .sd-emoji { font-size: 34px; }
-    .sd-board[data-size="6"] .sd-emoji { font-size: 26px; }
     .sd-pick-emoji { font-size: 26px; }
     .sd-tray[data-count="7"] .sd-pick-emoji { font-size: 20px; }
     .sd-btn { height: 38px; font-size: 11.5px; padding: 0 6px; }

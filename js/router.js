@@ -10,6 +10,7 @@ const [
     { renderAbout },
     { renderTools },
     { renderHanzi, renderHanziStudy, renderCopybook, renderColorGame },
+    { renderMemory },
     { renderKids },
     { renderMath },
     { renderSudoku },
@@ -24,6 +25,7 @@ const [
     load('views/about.js'),
     load('views/tools.js'),
     load('views/hanzi.js'),
+    load('views/memory.js'),
     load('views/kids.js'),
     load('views/math.js'),
     load('views/sudoku.js'),
@@ -72,6 +74,10 @@ async function handleRoute() {
         } else if (path.startsWith(ROUTES.hanzi + '/copybook')) {
             setPageMeta('抄写本', '把想写的字组成一句话，像字帖一样逐字临写');
             await renderCopybook();
+        } else if (path.startsWith(ROUTES.hanzi + '/memory')) {
+            const q = new URLSearchParams(location.search);
+            setPageMeta('翻卡记忆', '用字库里的汉字玩配对记忆：翻两张一样的字就配对成功，翻牌时读出字音，边玩边认字');
+            await renderMemory(q.get('lib') || '', q.get('grid') || '');
         } else if (path.startsWith(ROUTES.hanzi + '/color')) {
             const libId = query.startsWith('lib=') ? decodeURIComponent(query.slice(4)) : '';
             setPageMeta('认字涂色', '选出同色的字涂满它，在玩中认字');

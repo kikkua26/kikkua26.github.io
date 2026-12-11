@@ -9,6 +9,21 @@ const V = (import.meta.url ? new URL(import.meta.url).searchParams.get('v') : ''
 
 const load = (path) => import(`./${path}${V ? `?v=${V}` : ''}`);
 
+// ── 平板/手机：锁住缩放 ──
+// meta 里的 maximum-scale / user-scalable 在 iOS Safari 上不起作用，
+// 页面一被双指放大，position:fixed 的拖拽影子就会跟手指错位
+// （数独拖拽时“图案出现在很远的地方”就是这个原因）。
+function lockViewport() {
+    const block = (e) => e.preventDefault();
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => {
+        document.addEventListener(type, block, { passive: false });
+    });
+}
+
+if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    lockViewport();
+}
+
 await Promise.all([load('storage.js'), load('seo.js')]);
 // router 依赖 views/*，需在 storage/seo 之后加载；其内部同样透传版本号
 await load('router.js');

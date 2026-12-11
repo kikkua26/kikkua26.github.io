@@ -9,6 +9,12 @@ html {
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* 平板/手机：字号不被系统「文字大小」或横屏自动放大撑开（尺寸固定） */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* 禁掉双指缩放与双击缩放：缩放后 fixed 定位的拖拽影子会和手指错位
+       （更细的手势限制在 js/app.js 的 lockViewport 里补 iOS 的 gesture 事件） */
+    touch-action: pan-x pan-y;
 }
 
 body {
