@@ -411,14 +411,17 @@ function buildRound(keepChars) {
     el.style.animationDelay = i * 22 + 'ms';
     el.innerHTML = `
       <span class="mm-card-inner">
-        <span class="mm-face mm-cover" aria-hidden="true"><span class="mm-cover-mark">${mark}</span></span>
+        <span class="mm-face mm-cover" aria-hidden="true">
+          <span class="mm-cover-mark">${mark}</span>
+          <span class="mm-seen-dot"></span>
+        </span>
         <span class="mm-face mm-front">
           <span class="mm-glyph">${esc(ch)}</span>
           <span class="mm-py">${esc(entry.p || '')}</span>
         </span>
       </span>`;
     board.appendChild(el);
-    const card = { key: ch, char: ch, p: entry.p || '', words: entry.w || [], el, open: false, matched: false };
+    const card = { key: ch, char: ch, p: entry.p || '', words: entry.w || [], el, open: false, matched: false, seen: false };
     cards.push(card);
     refreshAria(card);
   });
@@ -462,7 +465,13 @@ function fitBoard() {
 
 function refreshAria(card) {
   const pos = cards.indexOf(card) + 1;
-  const state = card.matched ? `已配对，${card.char}` : card.open ? `已翻开，${card.char}` : '还没翻开';
+  const state = card.matched
+    ? `已配对，${card.char}`
+    : card.open
+      ? `已翻开，${card.char}`
+      : card.seen
+        ? '看过一次，还没翻开'
+        : '还没翻开';
   card.el.setAttribute('aria-label', `第 ${pos} 张卡片，${state}`);
   card.el.setAttribute('aria-pressed', String(card.open || card.matched));
 }
@@ -528,6 +537,9 @@ function tryFlip(idx) {
   later(() => {
     [a, b].forEach((c) => {
       c.open = false;
+      // 翻过一次的卡片，卡背留一个小圆点，提醒「这张看过了」
+      c.seen = true;
+      c.el.classList.add('is-seen');
       c.el.classList.remove('is-open', 'is-wrong');
       refreshAria(c);
     });
@@ -901,6 +913,7 @@ export async function renderMemory(libId, gridId) {
         <li>点一张翻开，会读出这个字；再点第二张。</li>
         <li>两张是同一个字 → 配对成功，留在桌上。</li>
         <li>两张不一样 → 看清楚记牢，它们会自己盖回去。</li>
+        <li>盖回去的卡片右上角会留一个小圆点，说明这张已经看过了。</li>
         <li>配对好的字再点一下，会再读一遍这个字和它的词。</li>
         <li>全部配对成功就通关，翻牌越少越厉害。</li>
       </ol>

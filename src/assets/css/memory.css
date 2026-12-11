@@ -275,6 +275,35 @@
     opacity: 0.55;
 }
 
+/* 「这张看过了」：翻过一次又被盖回去的卡，右上角留一个小圆点 */
+.mm-seen-dot {
+    position: absolute;
+    top: 13%;
+    right: 13%;
+    width: calc(var(--mm-cell) * 0.125);
+    height: calc(var(--mm-cell) * 0.125);
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.24s var(--ease-out), transform 0.24s var(--ease-out);
+    pointer-events: none;
+}
+
+.mm-card.is-seen .mm-seen-dot {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* 看过的卡：内框由虚线变实线，一眼能和没翻过的分开 */
+.mm-card.is-seen .mm-cover::after {
+    border-style: solid;
+    border-color: rgba(13, 148, 136, 0.26);
+}
+
 /* 正面：汉字 + 拼音 */
 .mm-front {
     transform: rotateY(180deg);
